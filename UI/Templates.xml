@@ -98,4 +98,28 @@
       <HighlightTexture atlas="Options_List_Hover" alphaMode="ADD"/>
    </Button>
 
+   <!-- Divider between unfinished and completed sections ("Group
+        Completed" option): a muted label followed by a line. -->
+   <Frame name="ChroniclerDividerRowTemplate" virtual="true">
+      <Size x="1" y="20"/>
+      <Layers>
+         <Layer level="ARTWORK">
+            <FontString parentKey="Label" inherits="GameFontDisableSmall"
+                        justifyH="LEFT" maxLines="1">
+               <Anchors>
+                  <Anchor point="LEFT" x="8" y="0"/>
+               </Anchors>
+            </FontString>
+            <Texture parentKey="Line" file="Interface\Common\UI-TooltipDivider-Transparent">
+               <Size x="1" y="8"/>
+               <Anchors>
+                  <Anchor point="LEFT" relativeKey="$parent.Label"
+                          relativePoint="RIGHT" x="8" y="0"/>
+                  <Anchor point="RIGHT" x="-10" y="0"/>
+               </Anchors>
+            </Texture>
+         </Layer>
+      </Layers>
+   </Frame>
+
 </Ui>

@@ -58,6 +58,14 @@ ns.OPTIONS = {
          "completed it, where the game exposes that information.",
    },
    {
+      key     = "groupCompleted",
+      type    = "boolean",
+      default = false,
+      label   = "Group Completed",
+      tooltip = "Moves completed sections below the unfinished ones, under a " ..
+         "divider, in whichever list you are viewing.",
+   },
+   {
       key     = "strata",
       type    = "choice",
       default = "MEDIUM",

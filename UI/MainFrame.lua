@@ -255,6 +255,7 @@ function UI:BuildScrollBox(f)
    local view = CreateScrollBoxListLinearView()
 
    view:SetElementExtentCalculator(function(_, elementData)
+      if elementData.isDivider then return 20 end
       return elementData.isHeader and 26 or 22
    end)
 
@@ -263,6 +264,10 @@ function UI:BuildScrollBox(f)
       if elementData.isHeader then
          factory("ChroniclerHeaderRowTemplate", function(frame, data)
             frame:Init(data)
+         end)
+      elseif elementData.isDivider then
+         factory("ChroniclerDividerRowTemplate", function(frame, data)
+            frame.Label:SetText(data.label or "")
          end)
       else
          factory("ChroniclerQuestRowTemplate", function(frame, data)
@@ -371,10 +376,12 @@ function UI:ApplySections()
       pending = pending or 0
    end
 
-   local visible = {}
+   -- Section keys come from the original order, so expand state holds
+   -- when "Group Completed" reorders sections.
+   local open, done = {}, {}
    for index, section in ipairs(BuildSections(elements)) do
       local header, rows = section.header, section.rows
-      local shownRows = rows
+      section.shownRows = rows
 
       if header then
          header.sectionKey = index
@@ -384,16 +391,33 @@ function UI:ApplySections()
          else
             header.childCount = #rows
             header.expanded = self.expandedSections[index] == true
-            if not header.expanded then shownRows = {} end
+            if not header.expanded then section.shownRows = {} end
          end
-         table.insert(visible, header)
       end
 
+      -- "Group Completed": completed yellow-header sections go last.
+      -- Headerless rows (e.g. the Loremaster dashboard) stay in place.
+      if ns.db.groupCompleted and header and header.completed then
+         table.insert(done, section)
+      else
+         table.insert(open, section)
+      end
+   end
+
+   local visible = {}
+   local function Emit(section)
+      if section.header then table.insert(visible, section.header) end
       -- Stripes alternate within each visible section.
-      for stripe, row in ipairs(shownRows) do
+      for stripe, row in ipairs(section.shownRows) do
          row.stripeIndex = stripe
          table.insert(visible, row)
       end
+   end
+
+   for _, section in ipairs(open) do Emit(section) end
+   if #done > 0 then
+      table.insert(visible, { isDivider = true, label = ("Completed (%d)"):format(#done) })
+      for _, section in ipairs(done) do Emit(section) end
    end
 
    f.ScrollBox:SetDataProvider(CreateDataProvider(visible), true)
