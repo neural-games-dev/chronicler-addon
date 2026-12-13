@@ -1,0 +1,11 @@
+# BigWigs packager configuration.
+# https://github.com/BigWigsMods/packager/wiki/Preparing-the-PackageMeta-File
+
+package-as: Chronicler
+
+# Development files that should not ship in the addon zip.
+ignore:
+   - .editorconfig
+   - .github
+   - .luacheckrc
+   - chronicler.code-workspace

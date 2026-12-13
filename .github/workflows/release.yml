@@ -1,0 +1,31 @@
+name: Release
+
+# Push a tag such as v0.2.0 to build the addon zip and attach it to a
+# GitHub release. The tag becomes the package version.
+on:
+   push:
+      tags:
+         - "v*"
+
+permissions:
+   contents: write
+
+jobs:
+   release:
+      runs-on: ubuntu-latest
+      env:
+         GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+         # To also upload to these sites: create the project there, store its
+         # API key as a repository secret, add the matching project ID line
+         # (## X-Curse-Project-ID, ## X-Wago-ID, ## X-WoWI-ID) to
+         # Chronicler.toc, then uncomment the key below.
+         # CF_API_KEY: ${{ secrets.CF_API_KEY }}
+         # WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+         # WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
+      steps:
+         - uses: actions/checkout@v6
+           with:
+              object-format: sha256   # this repo uses SHA-256 object IDs
+              fetch-depth: 0   # the packager builds its changelog from history
+
+         - uses: BigWigsMods/packager@v2

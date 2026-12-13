@@ -1,0 +1,12 @@
+# BigWigs packager output (local runs)
+.release/
+*.zip
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor backups
+*.swp
+*~

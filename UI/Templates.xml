@@ -2,73 +2,73 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.blizzard.com/wow/ui/">
 
-    <!-- A single quest / summary line. -->
-    <Button name="ChroniclerQuestRowTemplate" mixin="ChroniclerQuestRowMixin" virtual="true">
-        <Size x="1" y="22"/>
-        <Layers>
-            <Layer level="BACKGROUND">
-                <Texture parentKey="Stripe" atlas="Options_List_Active" alphaMode="ADD">
-                    <Anchors>
-                        <Anchor point="TOPLEFT"/>
-                        <Anchor point="BOTTOMRIGHT"/>
-                    </Anchors>
-                </Texture>
-            </Layer>
-            <Layer level="ARTWORK">
-                <Texture parentKey="Check" file="Interface\RaidFrame\ReadyCheck-NotReady">
-                    <Size x="16" y="16"/>
-                    <Anchors>
-                        <Anchor point="LEFT" x="8" y="0"/>
-                    </Anchors>
-                </Texture>
-                <FontString parentKey="Label" inherits="GameFontHighlightSmall"
-                            justifyH="LEFT" maxLines="1">
-                    <Anchors>
-                        <Anchor point="LEFT" relativeKey="$parent.Check"
-                                relativePoint="RIGHT" x="8" y="0"/>
-                        <Anchor point="RIGHT" x="-10" y="0"/>
-                    </Anchors>
-                </FontString>
-            </Layer>
-        </Layers>
-        <Scripts>
-            <OnLoad method="OnLoad"/>
-            <OnEnter method="OnEnter"/>
-            <OnLeave method="OnLeave"/>
-            <OnClick method="OnClick"/>
-        </Scripts>
-        <HighlightTexture atlas="Options_List_Hover" alphaMode="ADD"/>
-    </Button>
+   <!-- A single quest / summary line. -->
+   <Button name="ChroniclerQuestRowTemplate" mixin="ChroniclerQuestRowMixin" virtual="true">
+      <Size x="1" y="22"/>
+      <Layers>
+         <Layer level="BACKGROUND">
+            <Texture parentKey="Stripe" atlas="Options_List_Active" alphaMode="ADD">
+               <Anchors>
+                  <Anchor point="TOPLEFT"/>
+                  <Anchor point="BOTTOMRIGHT"/>
+               </Anchors>
+            </Texture>
+         </Layer>
+         <Layer level="ARTWORK">
+            <Texture parentKey="Check" file="Interface\RaidFrame\ReadyCheck-NotReady">
+               <Size x="16" y="16"/>
+               <Anchors>
+                  <Anchor point="LEFT" x="8" y="0"/>
+               </Anchors>
+            </Texture>
+            <FontString parentKey="Label" inherits="GameFontHighlightSmall"
+                        justifyH="LEFT" maxLines="1">
+               <Anchors>
+                  <Anchor point="LEFT" relativeKey="$parent.Check"
+                          relativePoint="RIGHT" x="8" y="0"/>
+                  <Anchor point="RIGHT" x="-10" y="0"/>
+               </Anchors>
+            </FontString>
+         </Layer>
+      </Layers>
+      <Scripts>
+         <OnLoad method="OnLoad"/>
+         <OnEnter method="OnEnter"/>
+         <OnLeave method="OnLeave"/>
+         <OnClick method="OnClick"/>
+      </Scripts>
+      <HighlightTexture atlas="Options_List_Hover" alphaMode="ADD"/>
+   </Button>
 
-    <!-- Section header: expansion, campaign chapter, or zone. -->
-    <Frame name="ChroniclerHeaderRowTemplate" virtual="true">
-        <Size x="1" y="26"/>
-        <Layers>
-            <Layer level="BACKGROUND">
-                <Texture parentKey="BG" atlas="Options_List_Active"
-                         alphaMode="ADD" alpha="0.40">
-                    <Anchors>
-                        <Anchor point="TOPLEFT"/>
-                        <Anchor point="BOTTOMRIGHT"/>
-                    </Anchors>
-                </Texture>
-            </Layer>
-            <Layer level="OVERLAY">
-                <FontString parentKey="Label" inherits="GameFontNormal"
-                            justifyH="LEFT" maxLines="1">
-                    <Anchors>
-                        <Anchor point="LEFT" x="8" y="0"/>
-                        <Anchor point="RIGHT" x="-90" y="0"/>
-                    </Anchors>
-                </FontString>
-                <FontString parentKey="Count" inherits="GameFontDisableSmall"
-                            justifyH="RIGHT">
-                    <Anchors>
-                        <Anchor point="RIGHT" x="-10" y="0"/>
-                    </Anchors>
-                </FontString>
-            </Layer>
-        </Layers>
-    </Frame>
+   <!-- Section header: expansion, campaign chapter, or zone. -->
+   <Frame name="ChroniclerHeaderRowTemplate" virtual="true">
+      <Size x="1" y="26"/>
+      <Layers>
+         <Layer level="BACKGROUND">
+            <Texture parentKey="BG" atlas="Options_List_Active"
+                     alphaMode="ADD" alpha="0.40">
+               <Anchors>
+                  <Anchor point="TOPLEFT"/>
+                  <Anchor point="BOTTOMRIGHT"/>
+               </Anchors>
+            </Texture>
+         </Layer>
+         <Layer level="OVERLAY">
+            <FontString parentKey="Label" inherits="GameFontNormal"
+                        justifyH="LEFT" maxLines="1">
+               <Anchors>
+                  <Anchor point="LEFT" x="8" y="0"/>
+                  <Anchor point="RIGHT" x="-90" y="0"/>
+               </Anchors>
+            </FontString>
+            <FontString parentKey="Count" inherits="GameFontDisableSmall"
+                        justifyH="RIGHT">
+               <Anchors>
+                  <Anchor point="RIGHT" x="-10" y="0"/>
+               </Anchors>
+            </FontString>
+         </Layer>
+      </Layers>
+   </Frame>
 
 </Ui>

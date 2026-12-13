@@ -8,7 +8,7 @@
 ## Category-enUS: Quests
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: Chronicler_OnCompartmentClick
-## X-Website: https://github.com/you/chronicler
+## X-Website: https://github.com/neural-games-dev/chronicler-addon
 
 Core\Core.lua
 Core\QuestCache.lua

@@ -1,0 +1,18 @@
+name: Lint
+
+on:
+   push:
+      branches: [main]
+   pull_request:
+
+jobs:
+   luacheck:
+      runs-on: ubuntu-latest
+      steps:
+         - uses: actions/checkout@v6
+           with:
+              object-format: sha256   # this repo uses SHA-256 object IDs
+
+         - uses: lunarmodules/luacheck@v1
+           with:
+              args: .

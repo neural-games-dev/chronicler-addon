@@ -22,14 +22,14 @@ ns.Data.MAX_EXPANSION = 20
 
 --- Localized expansion name straight from the client globals.
 function ns.Data.GetExpansionName(expansionID)
-    return _G["EXPANSION_NAME" .. expansionID] or ("Expansion " .. expansionID)
+   return _G["EXPANSION_NAME" .. expansionID] or ("Expansion " .. expansionID)
 end
 
 --- The highest expansion this client knows about. Useful for
 --- greying out or skipping content the player cannot reach.
 function ns.Data.GetMaxExpansion()
-    if GetMaximumExpansionLevel then
-        return GetMaximumExpansionLevel()
-    end
-    return ns.Data.MAX_EXPANSION
+   if GetMaximumExpansionLevel then
+      return GetMaximumExpansionLevel()
+   end
+   return ns.Data.MAX_EXPANSION
 end
