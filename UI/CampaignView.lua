@@ -87,9 +87,13 @@ function UI:RenderCampaigns()
          end
       end
 
-      self:SetList(elements,
-         "No campaign data yet.\n\nRun |cffffd100/chron harvest|r in a zone " ..
-         "and paste the output into Data\\Campaigns.lua.")
+      -- Players get a plain message; the harvest hint is for dev mode only.
+      local emptyMessage = "No campaign data yet."
+      if ns.IsDevMode() then
+         emptyMessage = emptyMessage .. "\n\nRun |cffffd100/chron harvest|r in a zone " ..
+            "and paste the output into Data\\Campaigns.lua."
+      end
+      self:SetList(elements, emptyMessage)
       return
    end
 

@@ -47,6 +47,8 @@ local DEFAULTS = {
    lastTab = 1,
    hideCompleted = false,
    accountWide = false, -- use warband-wide quest credit
+   devMode = false, -- unlocks dataset tooling commands; toggled with /chron dev
+   strata = "MEDIUM", -- main window frame strata; see ns.FRAME_STRATA
    framePoint = { "CENTER", nil, "CENTER", 0, 0 },
 }
 
@@ -150,32 +152,97 @@ end
 
 SLASH_CHRONICLER1, SLASH_CHRONICLER2 = "/chronicler", "/chron"
 
+--- True when dev mode is on. Dev mode unlocks the dataset tooling
+--- (harvest, survey, dumpmeta), which players never need.
+function ns.IsDevMode()
+   return ns.db ~= nil and ns.db.devMode == true
+end
+
+local function OpenOptions()
+   if ns.optionsCategory and Settings and Settings.OpenToCategory then
+      Settings.OpenToCategory(ns.optionsCategory:GetID())
+   else
+      ns.Print("Options panel unavailable on this client build.")
+   end
+end
+
+local function ToggleDevMode()
+   ns.db.devMode = not ns.IsDevMode()
+   ns.Print(("Dev mode %s."):format(ns.IsDevMode() and "|cff00ff00on|r" or "|cffff5555off|r"))
+end
+
+-- One list drives both dispatch and help, so they cannot drift apart.
+--   dev    = true  -> only runs, and only listed in help, while dev mode is on
+--   hidden = true  -> never listed in help
+local COMMANDS = {
+   { name = "", usage = "/chron", desc = "toggle the window", run = function() ns.UI:Toggle() end },
+   { name = "toggle", hidden = true, run = function() ns.UI:Toggle() end },
+   { name = "config", usage = "/chron config", desc = "open settings", run = OpenOptions },
+   { name = "options", hidden = true, run = OpenOptions },
+   { name = "dev", hidden = true, run = ToggleDevMode },
+   {
+      name = "harvest",
+      usage = "/chron harvest [mapID]",
+      desc = "dump quest lines for a zone",
+      dev = true,
+      run = function(rest)
+         ns.Harvester:Run(rest)
+      end,
+   },
+   {
+      name = "survey",
+      usage = "/chron survey",
+      desc = "list continents with cached quest lines",
+      dev = true,
+      run = function()
+         ns.Harvester:SurveyContinents()
+      end,
+   },
+   {
+      name = "dumpmeta",
+      usage = "/chron dumpmeta <id>",
+      desc = "dump an achievement's criteria",
+      dev = true,
+      run = function(rest)
+         ns.Harvester:DumpAchievement(tonumber(rest))
+      end,
+   },
+}
+
+local function IsAvailable(command)
+   return not command.dev or ns.IsDevMode()
+end
+
+local function PrintHelp()
+   local width = 0
+   for _, command in ipairs(COMMANDS) do
+      if command.usage and not command.hidden and IsAvailable(command) then
+         width = math.max(width, #command.usage)
+      end
+   end
+
+   ns.Print(ns.IsDevMode() and "Commands (dev mode):" or "Commands:")
+   for _, command in ipairs(COMMANDS) do
+      if command.usage and not command.hidden and IsAvailable(command) then
+         local pad = (" "):rep(width - #command.usage + 2)
+         ns.Print(("  |cffffd100%s|r%s%s"):format(command.usage, pad, command.desc))
+      end
+   end
+end
+
 SlashCmdList.CHRONICLER = function(msg)
    local cmd, rest = msg:match("^(%S*)%s*(.-)$")
    cmd = (cmd or ""):lower()
 
-   if cmd == "" or cmd == "toggle" then
-      ns.UI:Toggle()
-   elseif cmd == "harvest" then
-      ns.Harvester:Run(rest)
-   elseif cmd == "dumpmeta" then
-      ns.Harvester:DumpAchievement(tonumber(rest))
-   elseif cmd == "survey" then
-      ns.Harvester:SurveyContinents()
-   elseif cmd == "config" or cmd == "options" then
-      if ns.optionsCategory and Settings and Settings.OpenToCategory then
-         Settings.OpenToCategory(ns.optionsCategory:GetID())
-      else
-         ns.Print("Options panel unavailable on this client build.")
+   for _, command in ipairs(COMMANDS) do
+      -- A dev command typed while dev mode is off is treated as unknown.
+      if command.name == cmd and IsAvailable(command) then
+         command.run(rest)
+         return
       end
-   else
-      ns.Print("Commands:")
-      ns.Print("  |cffffd100/chron|r                  toggle the window")
-      ns.Print("  |cffffd100/chron config|r           open settings")
-      ns.Print("  |cffffd100/chron harvest [mapID]|r  dump quest lines for a zone")
-      ns.Print("  |cffffd100/chron dumpmeta <id>|r    dump an achievement's criteria")
-      ns.Print("  |cffffd100/chron survey|r           list continents with cached quest lines")
    end
+
+   PrintHelp()
 end
 
 function Chronicler_OnCompartmentClick()

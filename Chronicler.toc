@@ -26,3 +26,4 @@ UI\Templates.xml
 UI\MainFrame.lua
 UI\CampaignView.lua
 UI\LoremasterView.lua
+UI\OptionsView.lua

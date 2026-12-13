@@ -19,13 +19,23 @@ Then `/reload` or restart the client.
 | --- | --- |
 | `/chron` | Toggle the window |
 | `/chron config` | Open the settings panel |
-| `/chron harvest [uiMapID]` | Dump cached quest lines for a zone as paste-ready Lua |
-| `/chron dumpmeta <achievementID>` | Dump an achievement's criteria tree |
-| `/chron survey` | List every continent and how many quest lines the client has cached for it |
 
 `/chronicler` works as a long-form alias.
 
-## Two tabs, two very different data sources
+### Developer commands
+
+Dataset tooling is hidden from players. `/chron dev` toggles dev mode (saved
+account-wide, and never listed in `/chron` help). While dev mode is on, these
+commands work and appear in help; while it is off they are treated as unknown.
+
+| Command | Does |
+| --- | --- |
+| `/chron dev` | Toggle dev mode |
+| `/chron harvest [uiMapID]` | Dump cached quest lines for a zone as paste-ready Lua |
+| `/chron survey` | List every continent and how many quest lines the client has cached for it |
+| `/chron dumpmeta <achievementID>` | Dump an achievement's criteria tree |
+
+## Two tracker tabs, two very different data sources
 
 **Tab 2 (Loremaster) works out of the box.** It derives everything at runtime
 from achievement **7520** (`The Loremaster`), whose criteria are the
@@ -57,7 +67,8 @@ Every addon in this space ships a dataset for the same reason.
    "Loremaster of Zandalar". Run the dump on an Alliance character and add it.
    Cataclysm is deliberately unmapped, since its zones span several
    continents.
-3. Run `/chron survey` to see which continents have quest lines cached, then
+3. Turn on dev mode (`/chron dev`). Run `/chron survey` to see which
+   continents have quest lines cached, then
    walk each expansion's zones with the world map open, run `/chron harvest`,
    paste into `Data/Campaigns.lua`. Budget real time here, this is the work.
 4. Flip the warband toggle in settings if you want account-wide quest credit.
@@ -68,7 +79,7 @@ Every addon in this space ships a dataset for the same reason.
 Core/Core.lua          namespace, saved vars, event bus, dirty-flag refresh
 Core/QuestCache.lua    throttled async quest title resolution
 Core/Harvester.lua     dev tooling, builds campaign datasets
-Core/Options.lua       Settings panel registration
+Core/Options.lua       option list, Settings panel registration, ns.SetOption
 
 Data/Expansions.lua    expansion name helpers
 Data/Campaigns.lua     THE CURATED DATASET
@@ -81,10 +92,16 @@ UI/Templates.xml       row templates
 UI/MainFrame.lua       window, tabs, dropdown, progress bar, ScrollBox
 UI/CampaignView.lua    Tab 1 dropdown + render
 UI/LoremasterView.lua  Tab 2 dropdown + render
+UI/OptionsView.lua     Tab 3, the same options as the Settings panel
 ```
 
 Both modules emit the same `Collection` shape, so the renderer does not care
 which tab it is drawing.
+
+Tab 3 (Options) shows the same settings as Options > AddOns > Chronicler.
+Both are built from `ns.OPTIONS` in `Core/Options.lua`, and changes go through
+the same Settings API object, so either place updates the other. Add an option
+to that list and it appears in both.
 
 ## Gotchas already handled
 

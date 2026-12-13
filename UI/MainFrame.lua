@@ -13,6 +13,7 @@ ns.UI = UI
 
 UI.TAB_CAMPAIGNS  = 1
 UI.TAB_LOREMASTER = 2
+UI.TAB_OPTIONS    = 3
 
 --------------------------------------------------------------------
 -- Construction
@@ -52,13 +53,27 @@ function UI:Create()
    self:BuildScrollBox(f)
 
    self.frame = f
+   self:ApplyStrata()
    return f
+end
+
+--- Put the window on the strata chosen in options. An unknown saved
+--- value (hand-edited SavedVariables) falls back to MEDIUM.
+function UI:ApplyStrata()
+   local f = self.frame
+   if not f then return end
+
+   local strata = ns.db.strata
+   if not ns.StrataRank(strata) then
+      strata = "MEDIUM"
+   end
+   f:SetFrameStrata(strata)
 end
 
 --------------------------------------------------------------------
 
 function UI:BuildTabs(f)
-   local labels = { "Campaigns", "Loremaster" }
+   local labels = { "Campaigns", "Loremaster", "Options" }
    f.Tabs = {}
 
    for i, label in ipairs(labels) do
@@ -162,6 +177,7 @@ function UI:BuildScrollBox(f)
    ScrollUtil.InitScrollBoxListWithScrollBar(box, scrollBar, view)
 
    f.ScrollBox = box
+   f.ScrollBar = scrollBar
    f.ScrollView = view
 
    -- Shown when a tab has nothing to display.
@@ -220,7 +236,6 @@ function UI:ShowCopyDialog(text)
       local cf = CreateFrame("Frame", nil, UIParent, "DialogBoxFrame")
       cf:SetSize(280, 120)
       cf:SetPoint("CENTER")
-      cf:SetFrameStrata("DIALOG")
 
       local eb = CreateFrame("EditBox", nil, cf, "InputBoxTemplate")
       eb:SetSize(200, 24)
@@ -233,6 +248,16 @@ function UI:ShowCopyDialog(text)
       self.copyFrame = cf
    end
 
+   -- Keep the dialog above the main window, whatever strata it is on:
+   -- DIALOG normally, or one step above the window when it is higher.
+   local rank = math.max(ns.StrataRank("DIALOG"), (ns.StrataRank(self.frame:GetFrameStrata()) or 0) + 1)
+   rank = math.min(rank, #ns.FRAME_STRATA)
+   self.copyFrame:SetFrameStrata(ns.FRAME_STRATA[rank].value)
+   if rank == #ns.FRAME_STRATA then
+      -- Same top strata as the window: win on frame level instead.
+      self.copyFrame:SetFrameLevel(self.frame:GetFrameLevel() + 50)
+   end
+
    self.copyFrame.EditBox:SetText(text)
    self.copyFrame.EditBox:HighlightText()
    self.copyFrame:Show()
@@ -242,12 +267,32 @@ end
 -- Dispatch
 --------------------------------------------------------------------
 
+--- The tracker tabs share the dropdown, progress bar and list. The
+--- Options tab replaces all of them with its own view.
+function UI:ShowTrackerControls(show)
+   local f = self.frame
+   f.Dropdown:SetShown(show)
+   f.ProgressBar:SetShown(show)
+   f.ScrollBox:SetShown(show)
+   f.ScrollBar:SetShown(show)
+   if not show then
+      f.EmptyText:Hide()
+   end
+   if f.OptionsView or not show then
+      self:BuildOptionsView():SetShown(not show)
+   end
+end
+
 function UI:Refresh()
    local f = self.frame
    if not f or not f:IsShown() then return end
 
    local tab = ns.db.lastTab or UI.TAB_CAMPAIGNS
-   if tab == UI.TAB_LOREMASTER then
+   self:ShowTrackerControls(tab ~= UI.TAB_OPTIONS)
+
+   if tab == UI.TAB_OPTIONS then
+      self:RenderOptions()
+   elseif tab == UI.TAB_LOREMASTER then
       self:SetupLoremasterDropdown()
       self:RenderLoremaster()
    else
@@ -262,6 +307,12 @@ end)
 
 ns.Bus:On("DATA_DIRTY", function()
    ns.UI:Refresh()
+end)
+
+ns.Bus:On("OPTION_CHANGED", function(key)
+   if key == "strata" then
+      ns.UI:ApplyStrata()
+   end
 end)
 
 ns.Bus:On("ZONE_CHANGED", function()
