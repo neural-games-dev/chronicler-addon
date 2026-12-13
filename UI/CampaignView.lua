@@ -133,9 +133,10 @@ local function RenderHome(self, elements)
    for _, row in ipairs(dash.rows) do
       table.insert(elements, {
          isHeader = true,
-         label    = row.name,
-         count    = ("%d / %d"):format(row.done, row.total),
-         onClick  = Go(SelectExpansion, row.expansionID),
+         label     = row.name,
+         count     = ("%d / %d"):format(row.done, row.total),
+         completed = row.total > 0 and row.done >= row.total,
+         onClick   = Go(SelectExpansion, row.expansionID),
       })
       AddCampaignRows(elements, row)
    end
@@ -164,8 +165,9 @@ local function RenderCampaign(self, elements, expID, key)
    for _, group in ipairs(collection.groups) do
       table.insert(elements, {
          isHeader = true,
-         label    = group.name,
-         count    = ("%d / %d"):format(group.done, #group.quests),
+         label     = group.name,
+         count     = ("%d / %d"):format(group.done, #group.quests),
+         completed = group.completed,
       })
 
       for _, quest in ipairs(group.quests) do

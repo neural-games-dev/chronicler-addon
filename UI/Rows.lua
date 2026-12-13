@@ -15,7 +15,8 @@ local PLUS  = { up = "Interface\\Buttons\\UI-PlusButton-Up",  down = "Interface\
 local MINUS = { up = "Interface\\Buttons\\UI-MinusButton-Up", down = "Interface\\Buttons\\UI-MinusButton-Down" }
 
 -- Row text colours. Completed is a muted green, everything else white;
--- the check / X / waiting icon carries the rest of the state.
+-- the check / X / waiting icon carries the rest of the state. Header
+-- rows colour their "n / n" count the same way.
 local DONE_COLOR = { 0.45, 0.68, 0.45 }
 local TODO_COLOR = { 1.00, 1.00, 1.00 }
 
@@ -136,6 +137,7 @@ end
 function ChroniclerHeaderRowMixin:Init(data)
    self.Label:SetText(data.label or "")
    self.Count:SetText(data.count or "")
+   self.Count:SetTextColor(unpack(data.completed and DONE_COLOR or TODO_COLOR))
    self.onClick = data.onClick
    self.sectionKey = data.sectionKey
 

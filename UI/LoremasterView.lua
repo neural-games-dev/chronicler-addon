@@ -101,10 +101,11 @@ local function RenderMeta(self, elements, pinned)
    for _, group in ipairs(collection.groups) do
       table.insert(elements, {
          isHeader = true,
-         label    = group.name,
-         count    = (#group.quests > 0)
+         label     = group.name,
+         count     = (#group.quests > 0)
             and ("%d / %d"):format(group.done, #group.quests)
             or (group.completed and "Complete" or "Incomplete"),
+         completed = group.completed or (#group.quests > 0 and group.done >= #group.quests),
       })
 
       for _, quest in ipairs(group.quests) do
