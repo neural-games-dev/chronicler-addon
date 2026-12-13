@@ -24,6 +24,7 @@ globals = {
 
    -- Referenced by name from Templates.xml and the TOC
    "ChroniclerQuestRowMixin",
+   "ChroniclerHeaderRowMixin",
    "Chronicler_OnCompartmentClick",
 
    -- Slash command registration
@@ -37,6 +38,7 @@ read_globals = {
    -- C_ namespaces
    "C_AddOns",
    "C_CampaignInfo",
+   "C_Covenants",
    "C_Map",
    "C_QuestLine",
    "C_QuestLog",
@@ -45,25 +47,40 @@ read_globals = {
    -- Functions
    "ButtonFrameTemplate_HideButtonBar",
    "CopyTable",
+   "CreateFont",
    "CreateDataProvider",
    "CreateFrame",
    "CreateScrollBoxListLinearView",
    "GetAchievementCriteriaInfo",
    "GetAchievementInfo",
    "GetAchievementNumCriteria",
+   "GetBuildInfo",
+   "GetCategoryInfo",
+   "GetCategoryList",
+   "GetCategoryNumAchievements",
    "GetExpansionDisplayInfo",
    "GetMaximumExpansionLevel",
+   "GetNextAchievement",
+   "GetPreviousAchievement",
    "GetTime",
    "HideUIPanel",
+   "NavBar_AddButton",
+   "NavBar_Initialize",
+   "NavBar_Reset",
    "PanelTemplates_SetNumTabs",
    "PanelTemplates_SetTab",
    "PlaySound",
    "ShowUIPanel",
+   "UnitClass",
+   "UnitFactionGroup",
+   "UnitLevel",
+   "date",
    "geterrorhandler",
    "tinsert",
 
    -- Tables and frames
    "Enum",
+   "GameFontHighlightSmall",
    "GameTooltip",
    "ScrollUtil",
    "Settings",

@@ -42,7 +42,10 @@
         "CreateDataProvider",
         "SOUNDKIT",
         "SlashCmdList",
-        "Settings"
+        "Settings",
+        "NavBar_Initialize",
+        "NavBar_Reset",
+        "NavBar_AddButton"
       ],
       "stylua.targetReleaseVersion": "latest"
    }

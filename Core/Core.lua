@@ -47,9 +47,11 @@ local DEFAULTS = {
    lastTab = 1,
    hideCompleted = false,
    accountWide = false, -- use warband-wide quest credit
+   groupCompleted = false, -- move completed sections below the rest, under a divider
    devMode = false, -- unlocks dataset tooling commands; toggled with /chron dev
    strata = "MEDIUM", -- main window frame strata; see ns.FRAME_STRATA
    framePoint = { "CENTER", nil, "CENTER", 0, 0 },
+   frameHeight = 560, -- main window height; the window resizes vertically only
 }
 
 local CHAR_DEFAULTS = {
@@ -205,6 +207,33 @@ local COMMANDS = {
       dev = true,
       run = function(rest)
          ns.Harvester:DumpAchievement(tonumber(rest))
+      end,
+   },
+   {
+      name = "dumpcat",
+      usage = "/chron dumpcat [categoryID]",
+      desc = "save an achievement category tree to SavedVariables",
+      dev = true,
+      run = function(rest)
+         ns.DevDump:Categories(rest)
+      end,
+   },
+   {
+      name = "dumpcamp",
+      usage = "/chron dumpcamp",
+      desc = "save every known campaign and its chapters to SavedVariables",
+      dev = true,
+      run = function()
+         ns.DevDump:Campaigns()
+      end,
+   },
+   {
+      name = "dumpclear",
+      usage = "/chron dumpclear",
+      desc = "delete saved dumps",
+      dev = true,
+      run = function()
+         ns.DevDump:Clear()
       end,
    },
 }

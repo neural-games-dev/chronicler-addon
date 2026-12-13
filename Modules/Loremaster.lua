@@ -1,8 +1,7 @@
 --------------------------------------------------------------------
 -- Chronicler :: Modules/Loremaster  (Tab 2)
 --
--- Unlike campaigns, this whole tab is derivable at runtime from a
--- single achievement ID:
+-- This whole tab is derivable at runtime from achievement IDs:
 --
 --   7520  "The Loremaster"           (root meta, 10 criteria)
 --     |-- 1676  Loremaster of Eastern Kingdoms
@@ -11,11 +10,12 @@
 --            |-- zone achievement
 --                  |-- criteria, one per quest
 --
--- 7520 stops at Shadowlands: Dragonflight, The War Within and
--- Midnight have no criterion in it, so they do not appear in Tab 2.
+-- 7520 stops at Shadowlands. Later expansions have their own
+-- Loremaster meta in Achievements > Quests > <expansion> that is not a
+-- criterion of 7520; those are listed in LATER_METAS and appended.
 --
--- No static dataset, localized names for free, self-updating each
--- patch. Everything below is a walk of that tree.
+-- No static quest dataset, localized names for free, self-updating
+-- each patch. Everything below is a walk of those trees.
 --------------------------------------------------------------------
 
 local ADDON, ns = ...
@@ -24,6 +24,15 @@ local Loremaster = {}
 ns.Loremaster = Loremaster
 
 local ROOT_ACHIEVEMENT = 7520
+
+-- Per-expansion Loremaster metas that 7520 does not include, in
+-- expansion order. From `/chron dumpcat` (12.1.7). Add one per new
+-- expansion.
+local LATER_METAS = {
+   16585,   -- Loremaster of the Dragon Isles (Dragonflight)
+   20596,   -- Loremaster of Khaz Algar (The War Within)
+   62110,   -- Loremaster of Midnight (Midnight)
+}
 
 -- Criteria types we care about. See Enum.AchievementCriteriaType.
 local CRITERIA_META_ACHIEVEMENT = 8
@@ -47,8 +56,12 @@ local CRITERIA_COMPLETE_QUEST   = 27
 --   * Kul Tiras. The dump above came from a character whose 7520
 --     lists Zandalar (13294) for the BfA slot; the Kul Tiras
 --     counterpart has not been confirmed. Add it once dumped.
---   * Dragonflight, The War Within and Midnight continents. Not part
---     of 7520.
+--   * Dragon Isles and Khaz Algar. Not listed because the name
+--     heuristic already matches them ("Loremaster of the Dragon
+--     Isles", "Loremaster of Khaz Algar").
+--   * Midnight (62110). "Loremaster of Midnight" names no continent,
+--     so it needs an explicit entry here once the continent uiMapID
+--     is confirmed in game.
 --------------------------------------------------------------------
 local CONTINENT_OVERRIDES = {
    [13]   = 1676,   -- Eastern Kingdoms -> Loremaster of Eastern Kingdoms
@@ -69,34 +82,47 @@ local nameToID = {}
 -- Discovery
 --------------------------------------------------------------------
 
---- All per-continent Loremaster metas, read from the root achievement.
+--- All per-expansion Loremaster metas: the criteria of the root
+--- achievement, then LATER_METAS.
 function Loremaster:GetContinentMetas()
    if metaCache then return metaCache end
 
    metaCache = {}
-   local count = GetAchievementNumCriteria(ROOT_ACHIEVEMENT)
+   local seen = {}
 
-   for i = 1, count do
+   local function Add(achievementID, fallbackName, completed)
+      if seen[achievementID] then return end
+      local _, name, _, achCompleted = GetAchievementInfo(achievementID)
+      if not name and not fallbackName then return end   -- unknown on this client
+      seen[achievementID] = true
+      local entry = {
+         id        = achievementID,
+         name      = name or fallbackName,
+         completed = completed or achCompleted or false,
+      }
+      table.insert(metaCache, entry)
+      nameToID[entry.name:lower()] = achievementID
+   end
+
+   for i = 1, GetAchievementNumCriteria(ROOT_ACHIEVEMENT) do
       local desc, cType, completed, _, _, _, _, assetID =
          GetAchievementCriteriaInfo(ROOT_ACHIEVEMENT, i)
 
       if cType == CRITERIA_META_ACHIEVEMENT and assetID and assetID > 0 then
-         local _, name = GetAchievementInfo(assetID)
-         local entry = {
-            id        = assetID,
-            name      = name or desc or ("Achievement " .. assetID),
-            completed = completed,
-         }
-         table.insert(metaCache, entry)
-         nameToID[entry.name:lower()] = assetID
+         Add(assetID, desc or ("Achievement " .. assetID), completed)
       end
    end
 
-   -- Criteria are not reliably available before PLAYER_LOGIN. If we
-   -- came up empty, do not poison the cache.
+   -- Criteria are not reliably available before PLAYER_LOGIN. If the
+   -- root came up empty, do not poison the cache.
    if #metaCache == 0 then
       metaCache = nil
+      nameToID = {}
       return {}
+   end
+
+   for _, achievementID in ipairs(LATER_METAS) do
+      Add(achievementID)
    end
 
    return metaCache
@@ -156,8 +182,14 @@ end
 -- Tree expansion
 --------------------------------------------------------------------
 
---- Expand a zone achievement into its quest criteria, recursing one
---- level for zone metas that chain storyline achievements.
+--- Expand a zone achievement into its criteria, recursing one level for
+--- zone metas that chain storyline achievements.
+---
+--- Most zones list individual quests (criteria type 27). Older ones,
+--- and a few newer, list storyline chapters instead (e.g. Ghostlands:
+--- "Citizens of Tranquillien"); those criteria carry no quest ID, so
+--- they become label-only rows with their own done flag rather than
+--- being dropped.
 function Loremaster:BuildZoneGroup(achievementID, fallbackName, criteriaCompleted, depth)
    depth = depth or 0
 
@@ -173,7 +205,7 @@ function Loremaster:BuildZoneGroup(achievementID, fallbackName, criteriaComplete
    }
 
    for i = 1, GetAchievementNumCriteria(achievementID) do
-      local desc, cType, critDone, _, _, _, _, assetID =
+      local desc, cType, critDone, quantity, reqQuantity, _, _, assetID =
          GetAchievementCriteriaInfo(achievementID, i)
 
       if cType == CRITERIA_COMPLETE_QUEST and assetID and assetID > 0 then
@@ -193,6 +225,21 @@ function Loremaster:BuildZoneGroup(achievementID, fallbackName, criteriaComplete
             table.insert(group.quests, q)
             if q.completed then group.done = group.done + 1 end
          end
+
+      elseif desc and desc ~= "" then
+         -- Storyline chapter or other non-quest criterion. A completed
+         -- achievement counts every criterion as done, which covers
+         -- criteria that have not synced yet.
+         local isDone = critDone or group.completed or false
+         local label = desc
+         if reqQuantity and reqQuantity > 1 then
+            label = ("%s (%d/%d)"):format(desc, quantity or 0, reqQuantity)
+         end
+         table.insert(group.quests, {
+            label     = label,
+            completed = isDone,
+         })
+         if isDone then group.done = group.done + 1 end
       end
    end
 
@@ -275,7 +322,7 @@ function Loremaster:BuildDashboard()
       rows  = rows,
       done  = doneCount,
       total = #rows,
-      title = select(2, GetAchievementInfo(ROOT_ACHIEVEMENT)) or "The Loremaster",
+      title = "Loremaster",   -- spans 7520 and LATER_METAS, so not 7520's own name
    }
 end
 
