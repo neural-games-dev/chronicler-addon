@@ -1,0 +1,28 @@
+## Interface: 120100
+## Title: Chronicler
+## Notes: Campaign and Loremaster completion tracking
+## Author: nneurall
+## Version: 0.1.0
+## SavedVariables: ChroniclerDB
+## SavedVariablesPerCharacter: ChroniclerCharDB
+## Category-enUS: Quests
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: Chronicler_OnCompartmentClick
+## X-Website: https://github.com/you/chronicler
+
+Core\Core.lua
+Core\QuestCache.lua
+Core\Harvester.lua
+Core\Options.lua
+
+Data\Expansions.lua
+Data\Campaigns.lua
+
+Modules\Campaigns.lua
+Modules\Loremaster.lua
+
+UI\Rows.lua
+UI\Templates.xml
+UI\MainFrame.lua
+UI\CampaignView.lua
+UI\LoremasterView.lua

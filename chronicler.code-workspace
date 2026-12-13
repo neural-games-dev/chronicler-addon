@@ -1,0 +1,21 @@
+{
+   "folders": [
+      {
+         "name": "Chronicler",
+         "path": "."
+      }
+   ],
+   "settings": {
+      "workbench.colorCustomizations": {
+         "commandCenter.border": "#e7e7e799",
+         "commandCenter.foreground": "#e7e7e7",
+         "sash.hoverBorder": "#b78e66",
+         "tab.activeBorder": "#b78e66",
+         "titleBar.activeBackground": "#a0744b",
+         "titleBar.activeForeground": "#e7e7e7",
+         "titleBar.inactiveBackground": "#a0744b99",
+         "titleBar.inactiveForeground": "#e7e7e799"
+      },
+      "peacock.color": "#a0744b"
+   }
+}
