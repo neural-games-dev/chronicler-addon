@@ -1,4 +1,4 @@
-## Interface: 120100
+## Interface: 120107
 ## Title: Chronicler
 ## Notes: Campaign and Loremaster completion tracking
 ## Author: nneurall
@@ -13,6 +13,7 @@
 Core\Core.lua
 Core\QuestCache.lua
 Core\Harvester.lua
+Core\DevDump.lua
 Core\Options.lua
 
 Data\Expansions.lua

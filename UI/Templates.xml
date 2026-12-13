@@ -2,7 +2,8 @@
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.blizzard.com/wow/ui/">
 
-   <!-- A single quest / summary line. -->
+   <!-- A single quest / summary line. Note is an optional right-aligned
+        annotation (e.g. the green "Current Region" marker). -->
    <Button name="ChroniclerQuestRowTemplate" mixin="ChroniclerQuestRowMixin" virtual="true">
       <Size x="1" y="22"/>
       <Layers>
@@ -21,12 +22,19 @@
                   <Anchor point="LEFT" x="8" y="0"/>
                </Anchors>
             </Texture>
-            <FontString parentKey="Label" inherits="GameFontHighlightSmall"
+            <FontString parentKey="Note" inherits="ChroniclerRowFont"
+                        justifyH="RIGHT" maxLines="1">
+               <Anchors>
+                  <Anchor point="RIGHT" x="-10" y="0"/>
+               </Anchors>
+            </FontString>
+            <FontString parentKey="Label" inherits="ChroniclerRowFont"
                         justifyH="LEFT" maxLines="1">
                <Anchors>
                   <Anchor point="LEFT" relativeKey="$parent.Check"
                           relativePoint="RIGHT" x="8" y="0"/>
-                  <Anchor point="RIGHT" x="-10" y="0"/>
+                  <Anchor point="RIGHT" relativeKey="$parent.Note"
+                          relativePoint="LEFT" x="-8" y="0"/>
                </Anchors>
             </FontString>
          </Layer>
@@ -40,8 +48,11 @@
       <HighlightTexture atlas="Options_List_Hover" alphaMode="ADD"/>
    </Button>
 
-   <!-- Section header: expansion, campaign chapter, or zone. -->
-   <Frame name="ChroniclerHeaderRowTemplate" virtual="true">
+   <!-- Section header: expansion, campaign chapter, or zone. Toggle is the
+        +/- button that collapses or expands the rows under the header. The
+        header itself is clickable when it leads somewhere (onClick) or has
+        rows to toggle; see ChroniclerHeaderRowMixin in Rows.lua. -->
+   <Button name="ChroniclerHeaderRowTemplate" mixin="ChroniclerHeaderRowMixin" virtual="true">
       <Size x="1" y="26"/>
       <Layers>
          <Layer level="BACKGROUND">
@@ -57,7 +68,7 @@
             <FontString parentKey="Label" inherits="GameFontNormal"
                         justifyH="LEFT" maxLines="1">
                <Anchors>
-                  <Anchor point="LEFT" x="8" y="0"/>
+                  <Anchor point="LEFT" x="30" y="0"/>
                   <Anchor point="RIGHT" x="-90" y="0"/>
                </Anchors>
             </FontString>
@@ -69,6 +80,22 @@
             </FontString>
          </Layer>
       </Layers>
-   </Frame>
+      <Frames>
+         <Button parentKey="Toggle">
+            <Size x="16" y="16"/>
+            <Anchors>
+               <Anchor point="LEFT" x="8" y="0"/>
+            </Anchors>
+            <NormalTexture file="Interface\Buttons\UI-PlusButton-Up"/>
+            <PushedTexture file="Interface\Buttons\UI-PlusButton-Down"/>
+            <HighlightTexture file="Interface\Buttons\UI-PlusButton-Hilight" alphaMode="ADD"/>
+         </Button>
+      </Frames>
+      <Scripts>
+         <OnLoad method="OnLoad"/>
+         <OnClick method="OnClick"/>
+      </Scripts>
+      <HighlightTexture atlas="Options_List_Hover" alphaMode="ADD"/>
+   </Button>
 
 </Ui>

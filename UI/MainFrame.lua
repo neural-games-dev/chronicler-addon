@@ -2,8 +2,15 @@
 -- Chronicler :: UI/MainFrame
 --
 -- Blizzard chrome only -- no shipped art. ButtonFrameTemplate for the
--- window, PanelTabButtonTemplate for the tabs, WowStyle1Dropdown for
--- the selector, WowScrollBoxList for the list.
+-- window, PanelTabButtonTemplate for the tabs, the World Map's
+-- NavBarTemplate for breadcrumbs, WowScrollBoxList for the list.
+--
+-- Layout, top to bottom (offsets from the frame's TOPLEFT):
+--   title bar
+--   row 1  breadcrumbs   x 64 .. right edge   (64 clears the portrait,
+--                                              same as the World Map)
+--   row 2  progress bar  full width, below the portrait
+--   Inset  the list
 --------------------------------------------------------------------
 
 local ADDON, ns = ...
@@ -15,6 +22,35 @@ UI.TAB_CAMPAIGNS  = 1
 UI.TAB_LOREMASTER = 2
 UI.TAB_OPTIONS    = 3
 
+-- Portrait art reaches x ~57 and y ~-55 (circle ~-51) from the frame's
+-- TOPLEFT (ButtonFrameTemplate / PortraitFrameBaseTemplate).
+local NAV_LEFT      = 64    -- World Map uses the same x for its nav bar
+local NAV_TOP       = -25   -- just under the title bar
+local NAV_HEIGHT    = 34    -- NavBarTemplate's own height
+local PROGRESS_TOP  = -66   -- below the portrait ring
+local PROGRESS_SIDE = 12
+local INSET_TOP     = -94   -- default is -60; moved down for row 2
+
+-- Size. Width is fixed; the window resizes vertically only, by giving
+-- the resize bounds the same min and max width.
+local FRAME_WIDTH      = 760
+local MIN_FRAME_HEIGHT = 400
+local MAX_FRAME_HEIGHT = 1400   -- also capped to the screen height
+
+local function MaxFrameHeight()
+   return math.min(MAX_FRAME_HEIGHT, math.floor(UIParent:GetHeight()))
+end
+
+local function ClampHeight(height)
+   height = tonumber(height) or 560
+   return math.max(MIN_FRAME_HEIGHT, math.min(MaxFrameHeight(), height))
+end
+
+local function SavePosition(frame)
+   local point, _, relPoint, x, y = frame:GetPoint()
+   ns.db.framePoint = { point, nil, relPoint, x, y }
+end
+
 --------------------------------------------------------------------
 -- Construction
 --------------------------------------------------------------------
@@ -23,17 +59,18 @@ function UI:Create()
    if self.frame then return self.frame end
 
    local f = CreateFrame("Frame", "ChroniclerFrame", UIParent, "ButtonFrameTemplate")
-   f:SetSize(760, 560)
+   f:SetSize(FRAME_WIDTH, ClampHeight(ns.db.frameHeight))
    f:SetPoint(unpack(ns.db.framePoint))
    f:SetMovable(true)
+   f:SetResizable(true)
+   f:SetResizeBounds(FRAME_WIDTH, MIN_FRAME_HEIGHT, FRAME_WIDTH, MaxFrameHeight())
    f:EnableMouse(true)
    f:SetClampedToScreen(true)
    f:RegisterForDrag("LeftButton")
    f:SetScript("OnDragStart", f.StartMoving)
    f:SetScript("OnDragStop", function(self)
       self:StopMovingOrSizing()
-      local point, _, relPoint, x, y = self:GetPoint()
-      ns.db.framePoint = { point, nil, relPoint, x, y }
+      SavePosition(self)
    end)
    f:Hide()
 
@@ -45,12 +82,17 @@ function UI:Create()
       ButtonFrameTemplate_HideButtonBar(f)
    end
 
+   -- Make room for the breadcrumb and progress rows. Replacing only the
+   -- TOPLEFT point keeps the bottom anchor the template set.
+   f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, INSET_TOP)
+
    tinsert(UISpecialFrames, "ChroniclerFrame")   -- ESC closes it
 
    self:BuildTabs(f)
-   self:BuildDropdown(f)
+   self:BuildNavBar(f)
    self:BuildProgressBar(f)
    self:BuildScrollBox(f)
+   self:BuildResizeGrip(f)
 
    self.frame = f
    self:ApplyStrata()
@@ -103,20 +145,55 @@ end
 
 --------------------------------------------------------------------
 
-function UI:BuildDropdown(f)
-   -- 11.0+ menu system. UIDropDownMenu is deprecated; do not use it.
-   local dd = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
-   dd:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", 6, 34)
-   dd:SetWidth(300)
-   f.Dropdown = dd
+--- Bottom-right grip, the same art as chat windows. It drags the
+--- bottom edge only, so the window grows and shrinks vertically.
+function UI:BuildResizeGrip(f)
+   local grip = CreateFrame("Button", nil, f)
+   grip:SetSize(16, 16)
+   grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+   grip:SetFrameLevel(f:GetFrameLevel() + 20)
+   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+   grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+   grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+
+   grip:SetScript("OnMouseDown", function(_, button)
+      if button == "LeftButton" then
+         -- The screen may have changed size since the window was built.
+         f:SetResizeBounds(FRAME_WIDTH, MIN_FRAME_HEIGHT, FRAME_WIDTH, MaxFrameHeight())
+         f:StartSizing("BOTTOM")
+      end
+   end)
+   grip:SetScript("OnMouseUp", function()
+      f:StopMovingOrSizing()
+      ns.db.frameHeight = math.floor(f:GetHeight() + 0.5)
+      -- Sizing can re-anchor the frame, so save its position as well.
+      SavePosition(f)
+   end)
+
+   f.ResizeGrip = grip
+end
+
+--------------------------------------------------------------------
+
+--- Breadcrumbs: Blizzard's NavBarTemplate (Blizzard_FrameXML, always
+--- loaded), the same widget as the World Map and Encounter Journal.
+--- The bar is named so its crumb buttons get unique global names.
+function UI:BuildNavBar(f)
+   local bar = CreateFrame("Frame", "ChroniclerFrameNavBar", f, "NavBarTemplate")
+   bar:SetPoint("TOPLEFT", f, "TOPLEFT", NAV_LEFT, NAV_TOP)
+   bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PROGRESS_SIDE, NAV_TOP)
+   bar:SetHeight(NAV_HEIGHT)
+
+   NavBar_Initialize(bar, "NavButtonTemplate", { name = "" }, bar.home, bar.overflow)
+   f.NavBar = bar
 end
 
 --------------------------------------------------------------------
 
 function UI:BuildProgressBar(f)
    local bar = CreateFrame("StatusBar", nil, f)
-   bar:SetPoint("LEFT", f.Dropdown, "RIGHT", 14, 0)
-   bar:SetPoint("RIGHT", f.Inset, "RIGHT", -6, 0)
+   bar:SetPoint("TOPLEFT", f, "TOPLEFT", PROGRESS_SIDE, PROGRESS_TOP)
+   bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PROGRESS_SIDE, PROGRESS_TOP)
    bar:SetHeight(20)
    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
    bar:SetStatusBarColor(0.15, 0.55, 0.85)
@@ -163,8 +240,7 @@ function UI:BuildScrollBox(f)
    view:SetElementFactory(function(factory, elementData)
       if elementData.isHeader then
          factory("ChroniclerHeaderRowTemplate", function(frame, data)
-            frame.Label:SetText(data.label or "")
-            frame.Count:SetText(data.count or "")
+            frame:Init(data)
          end)
       else
          factory("ChroniclerQuestRowTemplate", function(frame, data)
@@ -197,6 +273,7 @@ function UI:Toggle()
    if f:IsShown() then
       HideUIPanel(f)
    else
+      self.expandedSections = {}   -- sections always reopen collapsed
       ShowUIPanel(f)
       self:Refresh()
    end
@@ -210,16 +287,73 @@ function UI:SetProgress(done, total, label)
       label or "Overall", done, total, pct * 100)
 end
 
-function UI:SetList(elements, emptyMessage)
-   local f = self.frame
-   f.ScrollBox:SetDataProvider(CreateDataProvider(elements), true)
+--------------------------------------------------------------------
+-- Collapsible sections
+--
+-- Views hand SetList the full list: header elements (isHeader) each
+-- followed by their rows. Every header gets a +/- toggle and starts
+-- collapsed. Expanding is temporary: the open set is cleared when the
+-- breadcrumb path changes (SetNav) or the window is reopened, but it
+-- survives the periodic data refresh.
+--
+-- A header's key is its position among the view's headers, which is
+-- stable across refreshes of the same view.
+--------------------------------------------------------------------
 
-   if #elements == 0 and emptyMessage then
-      f.EmptyText:SetText(emptyMessage)
+UI.expandedSections = {}
+
+--- Show the full list through the current expand/collapse state.
+function UI:ApplySections()
+   local f = self.frame
+   local elements = self.fullElements or {}
+
+   -- Pass 1: key every header and count the rows under it.
+   local header, headerCount = nil, 0
+   for _, element in ipairs(elements) do
+      if element.isHeader then
+         headerCount = headerCount + 1
+         header = element
+         header.sectionKey = headerCount
+         header.childCount = 0
+      elseif header then
+         header.childCount = header.childCount + 1
+      end
+   end
+
+   -- Pass 2: keep headers, and rows only under expanded headers. Rows
+   -- before the first header are always shown.
+   local visible, collapsed = {}, false
+   for _, element in ipairs(elements) do
+      if element.isHeader then
+         element.expanded = self.expandedSections[element.sectionKey] == true
+         collapsed = not element.expanded
+         table.insert(visible, element)
+      elseif not collapsed then
+         table.insert(visible, element)
+      end
+   end
+
+   f.ScrollBox:SetDataProvider(CreateDataProvider(visible), true)
+
+   if #elements == 0 and self.emptyMessage then
+      f.EmptyText:SetText(self.emptyMessage)
       f.EmptyText:Show()
    else
       f.EmptyText:Hide()
    end
+end
+
+function UI:SetList(elements, emptyMessage)
+   self.fullElements = elements
+   self.emptyMessage = emptyMessage
+   self:ApplySections()
+end
+
+--- Flip one section open or closed, without rebuilding the data.
+function UI:ToggleSection(sectionKey)
+   if not sectionKey then return end
+   self.expandedSections[sectionKey] = not self.expandedSections[sectionKey] or nil
+   self:ApplySections()
 end
 
 --- Respects the "hide completed quests" setting.
@@ -267,11 +401,81 @@ end
 -- Dispatch
 --------------------------------------------------------------------
 
---- The tracker tabs share the dropdown, progress bar and list. The
---- Options tab replaces all of them with its own view.
+--------------------------------------------------------------------
+-- Breadcrumbs
+--
+-- Views describe their path and the bar is rebuilt only when that path
+-- changes, so the 0.5s data refresh does not close an open crumb menu.
+--
+--   UI:SetNav(homeName, onHome, crumbs)
+--     crumbs[i] = {
+--        id       = unique value for this crumb,
+--        name     = text,
+--        onClick  = function()   -- go to this level (optional)
+--        list     = function() return { { text, value }, ... } end
+--                   -- siblings for the crumb's arrow menu (optional)
+--        onSelect = function(value)   -- a sibling was picked
+--     }
+--------------------------------------------------------------------
+
+local function Noop() end
+
+--- Run a navigation change, then redraw. Blizzard's NavBar may already
+--- have trimmed crumbs on click, so the next SetNav always rebuilds.
+function UI:Navigate(fn)
+   fn()
+   self.navSignature = nil
+   self:Refresh()
+end
+
+function UI:SetNav(homeName, onHome, crumbs)
+   local bar = self.frame.NavBar
+
+   local parts = { homeName }
+   for _, crumb in ipairs(crumbs) do
+      table.insert(parts, tostring(crumb.id) .. "=" .. tostring(crumb.name))
+   end
+   local signature = table.concat(parts, "\031")
+   if signature == self.navSignature then return end
+   self.navSignature = signature
+   self.expandedSections = {}   -- a new place starts fully collapsed
+
+   bar.home:SetText(homeName)
+   bar.home:SetWidth(math.min(128, bar.home.text:GetStringWidth() + 50))
+   bar.home.myclick = function() UI:Navigate(onHome or Noop) end
+
+   NavBar_Reset(bar)
+   for _, crumb in ipairs(crumbs) do
+      local listFunc
+      if crumb.list then
+         listFunc = function()
+            local entries = {}
+            for _, item in ipairs(crumb.list()) do
+               table.insert(entries, {
+                  text = item.text,
+                  id   = item.value,
+                  func = function(_, value)
+                     UI:Navigate(function() crumb.onSelect(value) end)
+                  end,
+               })
+            end
+            return entries
+         end
+      end
+
+      NavBar_AddButton(bar, {
+         id       = crumb.id,
+         name     = crumb.name,
+         OnClick  = function() UI:Navigate(crumb.onClick or Noop) end,
+         listFunc = listFunc,
+      })
+   end
+end
+
+--- The tracker tabs share the progress bar and list. The Options tab
+--- replaces them with its own view; the breadcrumbs stay on every tab.
 function UI:ShowTrackerControls(show)
    local f = self.frame
-   f.Dropdown:SetShown(show)
    f.ProgressBar:SetShown(show)
    f.ScrollBox:SetShown(show)
    f.ScrollBar:SetShown(show)
@@ -291,12 +495,13 @@ function UI:Refresh()
    self:ShowTrackerControls(tab ~= UI.TAB_OPTIONS)
 
    if tab == UI.TAB_OPTIONS then
+      self:SetNav("Options", nil, {})
       self:RenderOptions()
    elseif tab == UI.TAB_LOREMASTER then
-      self:SetupLoremasterDropdown()
+      self:UpdateLoremasterNav()
       self:RenderLoremaster()
    else
-      self:SetupCampaignDropdown()
+      self:UpdateCampaignNav()
       self:RenderCampaigns()
    end
 end

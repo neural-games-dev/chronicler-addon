@@ -1,113 +1,163 @@
 --------------------------------------------------------------------
 -- Chronicler :: UI/CampaignView  (Tab 1)
+--
+-- Three levels, shown as breadcrumbs:
+--   Campaigns                       every expansion, every campaign
+--   Campaigns > Expansion           that expansion's campaigns
+--   Campaigns > Expansion > Name    one campaign, chapters and quests
+--
+-- Selection lives in the per-character SavedVariables:
+--   charDB.lastCampaign           "<expansionID>:<campaignKey>" or nil
+--   charDB.lastCampaignExpansion  expansionID or nil (expansion level)
 --------------------------------------------------------------------
 
 local ADDON, ns = ...
 local UI = ns.UI
 
-local DASHBOARD = "__dashboard__"
-
 --------------------------------------------------------------------
--- Dropdown: "Overall Progress", then one submenu per expansion
+-- Selection
 --------------------------------------------------------------------
 
-function UI:LabelForCampaign(value)
-   local expID, key = tostring(value):match("^(%d+):(.+)$")
-   if not expID then return "Overall Progress" end
-
-   local def = ns.Campaigns:GetDefinition(tonumber(expID), key)
-   return def and (def.name or def.key) or key
+local function SelectHome()
+   ns.charDB.lastCampaign = nil
+   ns.charDB.lastCampaignExpansion = nil
 end
 
-function UI:SetupCampaignDropdown()
-   local dd = self.frame.Dropdown
+local function SelectExpansion(expansionID)
+   ns.charDB.lastCampaign = nil
+   ns.charDB.lastCampaignExpansion = expansionID
+end
 
-   local function IsSelected(value)
-      local current = ns.charDB.lastCampaign or DASHBOARD
-      return current == value
+local function SelectCampaign(expansionID, campaignKey)
+   ns.charDB.lastCampaign = expansionID .. ":" .. campaignKey
+   ns.charDB.lastCampaignExpansion = expansionID
+end
+
+--- Current selection as (expansionID, campaignKey); either may be nil.
+--- A saved selection that no longer resolves for this character (data
+--- changed, different faction or covenant) falls back a level.
+local function GetSelection()
+   local expID, key = tostring(ns.charDB.lastCampaign or ""):match("^(%d+):(.+)$")
+   expID = tonumber(expID)
+
+   if expID and key then
+      if ns.Campaigns:GetDefinition(expID, key) then
+         return expID, key
+      end
+      SelectExpansion(expID)
    end
 
-   local function SetSelected(value)
-      ns.charDB.lastCampaign = (value ~= DASHBOARD) and value or nil
-      UI:Refresh()
+   local expansionID = ns.charDB.lastCampaignExpansion
+   if expansionID and ns.Campaigns:BuildExpansionSummary(expansionID) then
+      return expansionID, nil
    end
 
-   dd:SetupMenu(function(_, root)
-      root:CreateRadio("Overall Progress", IsSelected, SetSelected, DASHBOARD)
+   SelectHome()
+   return nil, nil
+end
 
-      local expansions = ns.Campaigns:GetExpansions()
-      if #expansions > 0 then
-         root:CreateDivider()
-      end
+local function Go(fn, ...)
+   local args = { ... }
+   return function()
+      UI:Navigate(function() fn(unpack(args)) end)
+   end
+end
 
-      for _, exp in ipairs(expansions) do
-         local submenu = root:CreateButton(exp.name)
-         for _, def in ipairs(exp.campaigns) do
-            local value = exp.expansionID .. ":" .. def.key
-            submenu:CreateRadio(def.name or def.key, IsSelected, SetSelected, value)
-         end
-      end
-   end)
+--------------------------------------------------------------------
+-- Breadcrumbs
+--------------------------------------------------------------------
 
-   dd:OverrideText(ns.charDB.lastCampaign
-      and self:LabelForCampaign(ns.charDB.lastCampaign)
-      or "Overall Progress")
+function UI:UpdateCampaignNav()
+   local expID, key = GetSelection()
+   local crumbs = {}
+
+   if expID then
+      table.insert(crumbs, {
+         id       = "exp:" .. expID,
+         name     = ns.Data.GetExpansionName(expID),
+         onClick  = function() SelectExpansion(expID) end,
+         list     = function()
+            local items = {}
+            for _, exp in ipairs(ns.Campaigns:GetExpansions()) do
+               table.insert(items, { text = exp.name, value = exp.expansionID })
+            end
+            return items
+         end,
+         onSelect = SelectExpansion,
+      })
+   end
+
+   if expID and key then
+      local entry = ns.Campaigns:GetDefinition(expID, key)
+      table.insert(crumbs, {
+         id       = "campaign:" .. expID .. ":" .. key,
+         name     = entry and entry.name or key,
+         list     = function()
+            local items = {}
+            for _, exp in ipairs(ns.Campaigns:GetExpansions()) do
+               if exp.expansionID == expID then
+                  for _, campaign in ipairs(exp.campaigns) do
+                     table.insert(items, { text = campaign.name, value = campaign.key })
+                  end
+               end
+            end
+            return items
+         end,
+         onSelect = function(campaignKey) SelectCampaign(expID, campaignKey) end,
+      })
+   end
+
+   self:SetNav("Campaigns", SelectHome, crumbs)
 end
 
 --------------------------------------------------------------------
 -- Render
 --------------------------------------------------------------------
 
-function UI:RenderCampaigns()
-   local selected = ns.charDB.lastCampaign
-   local elements = {}
+--- One clickable row per campaign of an expansion summary.
+local function AddCampaignRows(elements, row)
+   for i, child in ipairs(row.children) do
+      table.insert(elements, {
+         index     = i,
+         label     = ("%s  |cff808080(%d/%d)|r"):format(child.name, child.done, child.total),
+         completed = child.total > 0 and child.done >= child.total,
+         onClick   = Go(SelectCampaign, row.expansionID, child.key),
+      })
+   end
+end
 
-   if not selected then
-      ------------------------------------------------------------
-      -- Dashboard
-      ------------------------------------------------------------
-      local dash = ns.Campaigns:BuildDashboard()
-      self:SetProgress(dash.done, dash.total, "All Campaigns")
+local function RenderHome(self, elements)
+   local dash = ns.Campaigns:BuildDashboard()
+   self:SetProgress(dash.done, dash.total, "All Campaigns")
 
-      for _, row in ipairs(dash.rows) do
-         table.insert(elements, {
-            isHeader = true,
-            label    = row.name,
-            count    = ("%d / %d"):format(row.done, row.total),
-         })
-
-         for i, child in ipairs(row.children) do
-            local complete = child.total > 0 and child.done >= child.total
-            table.insert(elements, {
-               index     = i,
-               label     = ("%s  |cff808080(%d/%d)|r")
-                  :format(child.name, child.done, child.total),
-               completed = complete,
-            })
-         end
-      end
-
-      -- Players get a plain message; the harvest hint is for dev mode only.
-      local emptyMessage = "No campaign data yet."
-      if ns.IsDevMode() then
-         emptyMessage = emptyMessage .. "\n\nRun |cffffd100/chron harvest|r in a zone " ..
-            "and paste the output into Data\\Campaigns.lua."
-      end
-      self:SetList(elements, emptyMessage)
-      return
+   for _, row in ipairs(dash.rows) do
+      table.insert(elements, {
+         isHeader = true,
+         label    = row.name,
+         count    = ("%d / %d"):format(row.done, row.total),
+         onClick  = Go(SelectExpansion, row.expansionID),
+      })
+      AddCampaignRows(elements, row)
    end
 
-   ----------------------------------------------------------------
-   -- Single campaign
-   ----------------------------------------------------------------
-   local expID, key = tostring(selected):match("^(%d+):(.+)$")
-   local collection = expID and ns.Campaigns:BuildCollection(tonumber(expID), key)
-
-   if not collection then
-      ns.charDB.lastCampaign = nil
-      return self:RenderCampaigns()
+   -- Players get a plain message; the data hint is for dev mode only.
+   local emptyMessage = "No campaign data yet."
+   if ns.IsDevMode() then
+      emptyMessage = emptyMessage .. "\n\nList campaign IDs in Data\\Campaigns.lua. " ..
+         "|cffffd100/chron dumpcamp|r shows every campaign the client knows."
    end
+   self:SetList(elements, emptyMessage)
+end
 
+local function RenderExpansion(self, elements, expID)
+   local row = ns.Campaigns:BuildExpansionSummary(expID)
+   self:SetProgress(row.done, row.total, row.name)
+   AddCampaignRows(elements, row)
+   self:SetList(elements, "No campaigns for this expansion.")
+end
+
+local function RenderCampaign(self, elements, expID, key)
+   local collection = ns.Campaigns:BuildCollection(expID, key)
    self:SetProgress(collection.done, collection.total, collection.name)
 
    local index = 0
@@ -134,4 +184,17 @@ function UI:RenderCampaigns()
    end
 
    self:SetList(elements, "Nothing to show for this campaign.")
+end
+
+function UI:RenderCampaigns()
+   local expID, key = GetSelection()
+   local elements = {}
+
+   if expID and key then
+      RenderCampaign(self, elements, expID, key)
+   elseif expID then
+      RenderExpansion(self, elements, expID)
+   else
+      RenderHome(self, elements)
+   end
 end
