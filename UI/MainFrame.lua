@@ -7,8 +7,9 @@
 --
 -- Layout, top to bottom (offsets from the frame's TOPLEFT):
 --   title bar
---   row 1  breadcrumbs   x 64 .. right edge   (64 clears the portrait,
+--   row 1  breadcrumbs   x 64 .. search box   (64 clears the portrait,
 --                                              same as the World Map)
+--          search box    right end of row 1   (as in the Encounter Journal)
 --   row 2  progress bar  full width, below the portrait
 --   Inset  the list
 --------------------------------------------------------------------
@@ -30,6 +31,8 @@ local NAV_HEIGHT    = 34    -- NavBarTemplate's own height
 local PROGRESS_TOP  = -66   -- below the portrait ring
 local PROGRESS_SIDE = 12
 local INSET_TOP     = -94   -- default is -60; moved down for row 2
+local SEARCH_WIDTH  = 180   -- search box at the right end of row 1
+local SEARCH_GAP    = 12    -- between the breadcrumbs and the search box
 
 -- Size. Width is fixed; the window resizes vertically only, by giving
 -- the resize bounds the same min and max width.
@@ -92,6 +95,7 @@ function UI:Create()
    self:BuildNavBar(f)
    self:BuildProgressBar(f)
    self:BuildScrollBox(f)
+   self:BuildSearchBox(f)
    self:BuildResizeGrip(f)
 
    self.frame = f
@@ -175,13 +179,31 @@ end
 
 --------------------------------------------------------------------
 
+--- Search: Blizzard's SearchBoxTemplate (placeholder text and clear
+--- button built in). Shared by the Campaigns and Loremaster tabs; it
+--- filters whatever list is showing. HookScript keeps the template's
+--- own OnTextChanged behaviour.
+function UI:BuildSearchBox(f)
+   local box = CreateFrame("EditBox", "ChroniclerFrameSearchBox", f, "SearchBoxTemplate")
+   box:SetSize(SEARCH_WIDTH, 20)
+   box:SetPoint("RIGHT", f, "TOPRIGHT", -(PROGRESS_SIDE + 4), NAV_TOP - NAV_HEIGHT / 2)
+   box:SetAutoFocus(false)
+   box:SetMaxLetters(60)
+   box:HookScript("OnTextChanged", function(self)
+      UI:SetSearch(self:GetText())
+   end)
+   f.SearchBox = box
+end
+
+--------------------------------------------------------------------
+
 --- Breadcrumbs: Blizzard's NavBarTemplate (Blizzard_FrameXML, always
 --- loaded), the same widget as the World Map and Encounter Journal.
 --- The bar is named so its crumb buttons get unique global names.
 function UI:BuildNavBar(f)
    local bar = CreateFrame("Frame", "ChroniclerFrameNavBar", f, "NavBarTemplate")
    bar:SetPoint("TOPLEFT", f, "TOPLEFT", NAV_LEFT, NAV_TOP)
-   bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PROGRESS_SIDE, NAV_TOP)
+   bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(PROGRESS_SIDE + SEARCH_WIDTH + SEARCH_GAP), NAV_TOP)
    bar:SetHeight(NAV_HEIGHT)
 
    NavBar_Initialize(bar, "NavButtonTemplate", { name = "" }, bar.home, bar.overflow)
@@ -302,44 +324,110 @@ end
 
 UI.expandedSections = {}
 
---- Show the full list through the current expand/collapse state.
-function UI:ApplySections()
-   local f = self.frame
-   local elements = self.fullElements or {}
+--- Lower-cased label with colour codes removed, for matching.
+local function SearchableText(label)
+   return (label or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
+end
 
-   -- Pass 1: key every header and count the rows under it.
-   local header, headerCount = nil, 0
+--- True if text contains the (already lower-cased) query. Used by the
+--- views' search providers.
+function UI.SearchMatches(text, query)
+   return SearchableText(text):find(query, 1, true) ~= nil
+end
+
+--- Split the flat list into sections: { header = element|nil, rows = {...} }.
+--- Rows before the first header form a section with no header.
+local function BuildSections(elements)
+   local sections, current = {}, { rows = {} }
    for _, element in ipairs(elements) do
       if element.isHeader then
-         headerCount = headerCount + 1
-         header = element
-         header.sectionKey = headerCount
-         header.childCount = 0
-      elseif header then
-         header.childCount = header.childCount + 1
+         if current.header or #current.rows > 0 then table.insert(sections, current) end
+         current = { header = element, rows = {} }
+      else
+         table.insert(current.rows, element)
       end
    end
+   if current.header or #current.rows > 0 then table.insert(sections, current) end
+   return sections
+end
 
-   -- Pass 2: keep headers, and rows only under expanded headers. Rows
-   -- before the first header are always shown.
-   local visible, collapsed = {}, false
-   for _, element in ipairs(elements) do
-      if element.isHeader then
-         element.expanded = self.expandedSections[element.sectionKey] == true
-         collapsed = not element.expanded
-         table.insert(visible, element)
-      elseif not collapsed then
-         table.insert(visible, element)
+--- Show the list.
+---
+--- Normal: the view's full list through the expand/collapse state.
+---
+--- Searching: the view's search provider (UI.searchProvider, set by
+--- the view on every render) returns results from everything below the
+--- current breadcrumb level, not just the rows on screen. Results are
+--- shown expanded, without +/- toggles. The provider also reports how
+--- many quest names are still loading; results fill in as they arrive.
+function UI:ApplySections()
+   local f = self.frame
+   local query = self.searchText or ""
+   local searching = query ~= "" and self.searchProvider ~= nil
+
+   local elements, pending = self.fullElements or {}, 0
+   if searching then
+      elements, pending = self.searchProvider(query)
+      pending = pending or 0
+   end
+
+   local visible = {}
+   for index, section in ipairs(BuildSections(elements)) do
+      local header, rows = section.header, section.rows
+      local shownRows = rows
+
+      if header then
+         header.sectionKey = index
+         if searching then
+            header.childCount = 0      -- no toggle on search results
+            header.expanded = true
+         else
+            header.childCount = #rows
+            header.expanded = self.expandedSections[index] == true
+            if not header.expanded then shownRows = {} end
+         end
+         table.insert(visible, header)
+      end
+
+      -- Stripes alternate within each visible section.
+      for stripe, row in ipairs(shownRows) do
+         row.stripeIndex = stripe
+         table.insert(visible, row)
       end
    end
 
    f.ScrollBox:SetDataProvider(CreateDataProvider(visible), true)
 
-   if #elements == 0 and self.emptyMessage then
-      f.EmptyText:SetText(self.emptyMessage)
-      f.EmptyText:Show()
-   else
-      f.EmptyText:Hide()
+   local message
+   if searching and #visible == 0 then
+      if pending > 0 then
+         message = ("Searching...\n\nLoading %d quest names."):format(pending)
+      else
+         message = ("No matches for \"%s\"."):format(query)
+      end
+   elseif not searching and #elements == 0 then
+      message = self.emptyMessage
+   end
+   f.EmptyText:SetText(message or "")
+   f.EmptyText:SetShown(message ~= nil)
+end
+
+--- Apply new search text. Trimmed and lower-cased; an unchanged query
+--- does not re-filter.
+function UI:SetSearch(text)
+   local query = (text or ""):match("^%s*(.-)%s*$"):lower()
+   if query == (self.searchText or "") then return end
+   self.searchText = query
+   if self.frame then self:ApplySections() end
+end
+
+--- Empty the search box (and the filter with it).
+function UI:ClearSearch()
+   self.searchText = ""
+   local box = self.frame and self.frame.SearchBox
+   if box and box:GetText() ~= "" then
+      box:SetText("")
+      box:ClearFocus()
    end
 end
 
@@ -439,6 +527,7 @@ function UI:SetNav(homeName, onHome, crumbs)
    if signature == self.navSignature then return end
    self.navSignature = signature
    self.expandedSections = {}   -- a new place starts fully collapsed
+   self:ClearSearch()            -- and unfiltered
 
    bar.home:SetText(homeName)
    bar.home:SetWidth(math.min(128, bar.home.text:GetStringWidth() + 50))
@@ -477,6 +566,7 @@ end
 function UI:ShowTrackerControls(show)
    local f = self.frame
    f.ProgressBar:SetShown(show)
+   f.SearchBox:SetShown(show)
    f.ScrollBox:SetShown(show)
    f.ScrollBar:SetShown(show)
    if not show then
@@ -495,6 +585,7 @@ function UI:Refresh()
    self:ShowTrackerControls(tab ~= UI.TAB_OPTIONS)
 
    if tab == UI.TAB_OPTIONS then
+      self.searchProvider = nil
       self:SetNav("Options", nil, {})
       self:RenderOptions()
    elseif tab == UI.TAB_LOREMASTER then

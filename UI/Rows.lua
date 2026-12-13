@@ -58,7 +58,9 @@ function ChroniclerQuestRowMixin:Init(data)
    end
    self.Label:SetTextColor(unpack(data.completed and DONE_COLOR or TODO_COLOR))
 
-   local index = data.index or 0
+   -- stripeIndex is set by UI:ApplySections so stripes alternate within
+   -- whatever is visible (including filtered search results).
+   local index = data.stripeIndex or data.index or 0
    self.Stripe:SetShown(index % 2 == 0)
    self.Stripe:SetAlpha(0.15)
 end

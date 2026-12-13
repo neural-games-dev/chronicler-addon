@@ -99,7 +99,7 @@ Modules/Loremaster.lua Tab 2 provider -> Collection
 
 UI/Rows.lua            row mixin (loaded before the XML that uses it)
 UI/Templates.xml       row templates
-UI/MainFrame.lua       window, tabs, breadcrumbs (ns.UI:SetNav), progress bar, ScrollBox
+UI/MainFrame.lua       window, tabs, breadcrumbs (ns.UI:SetNav), search, progress bar, ScrollBox
 UI/CampaignView.lua    Tab 1 breadcrumbs + render (all > expansion > campaign)
 UI/LoremasterView.lua  Tab 2 breadcrumbs + render (all > Loremaster meta)
 UI/OptionsView.lua     Tab 3, the same options as the Settings panel
@@ -136,6 +136,7 @@ to that list and it appears in both.
 | Window chrome | `ButtonFrameTemplate` |
 | Tabs | `PanelTabButtonTemplate` |
 | Breadcrumbs | `NavBarTemplate` + `NavButtonTemplate` (the World Map's nav bar, from Blizzard_FrameXML) |
+| Search | `SearchBoxTemplate` (searches everything below the current breadcrumb level; shared by both tracker tabs) |
 | Dropdown (Options tab) | `WowStyle1DropdownTemplate` (`UIDropDownMenu` is deprecated) |
 | List | `WowScrollBoxList` + `MinimalScrollBar` |
 | Row hover / stripe | atlases `Options_List_Hover`, `Options_List_Active` |

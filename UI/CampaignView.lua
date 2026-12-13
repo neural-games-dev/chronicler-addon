@@ -188,9 +188,91 @@ local function RenderCampaign(self, elements, expID, key)
    self:SetList(elements, "Nothing to show for this campaign.")
 end
 
+--------------------------------------------------------------------
+-- Search: everything below the current level
+--
+-- Home searches every campaign, an expansion its campaigns, a campaign
+-- itself. Matching expansion and campaign names come first as rows that
+-- open them; matching chapters and quests follow, grouped by chapter
+-- (a chapter-name match brings all of that chapter's quests).
+--
+-- Quest titles load on demand: GetTitle queues every unknown one, each
+-- arrival refreshes the view, and the results fill in as names load.
+--------------------------------------------------------------------
+
+local function SearchCampaigns(query, scopeExp, scopeKey)
+   local Matches = UI.SearchMatches
+   local top, sections = {}, {}
+
+   for _, exp in ipairs(ns.Campaigns:GetExpansions()) do
+      if not scopeExp or exp.expansionID == scopeExp then
+         if not scopeExp and Matches(exp.name, query) then
+            table.insert(top, {
+               label   = exp.name,
+               onClick = Go(SelectExpansion, exp.expansionID),
+            })
+         end
+
+         for _, campaign in ipairs(exp.campaigns) do
+            if not scopeKey or campaign.key == scopeKey then
+               local collection = ns.Campaigns:BuildCollection(exp.expansionID, campaign.key)
+               local open = Go(SelectCampaign, exp.expansionID, campaign.key)
+
+               if not scopeKey and Matches(campaign.name, query) then
+                  table.insert(top, {
+                     label     = ("%s  |cff808080(%d/%d)|r")
+                        :format(campaign.name, collection.done, collection.total),
+                     completed = collection.total > 0 and collection.done >= collection.total,
+                     onClick   = open,
+                  })
+               end
+
+               for _, group in ipairs(collection.groups) do
+                  local chapterMatch = Matches(group.name, query)
+                  local rows = {}
+                  for _, quest in ipairs(group.quests) do
+                     local label = ns.QuestCache:GetTitle(quest.questID) or ("Quest " .. quest.questID)
+                     if chapterMatch or Matches(label, query) then
+                        table.insert(rows, {
+                           questID   = quest.questID,
+                           label     = label,
+                           completed = quest.completed,
+                           inLog     = quest.inLog,
+                        })
+                     end
+                  end
+
+                  if #rows > 0 then
+                     table.insert(sections, {
+                        isHeader  = true,
+                        -- Inside one campaign the chapter name is enough.
+                        label     = scopeKey and group.name or (campaign.name .. ": " .. group.name),
+                        count     = ("%d / %d"):format(group.done, #group.quests),
+                        completed = group.completed,
+                        onClick   = (not scopeKey) and open or nil,
+                     })
+                     for _, row in ipairs(rows) do table.insert(sections, row) end
+                  end
+               end
+            end
+         end
+      end
+   end
+
+   -- Name matches first (headerless rows), then the chapter sections.
+   for _, element in ipairs(sections) do table.insert(top, element) end
+
+   local _, _, queued, inFlight = ns.QuestCache:GetStats()
+   return top, queued + inFlight
+end
+
 function UI:RenderCampaigns()
    local expID, key = GetSelection()
    local elements = {}
+
+   self.searchProvider = function(query)
+      return SearchCampaigns(query, expID, key)
+   end
 
    if expID and key then
       RenderCampaign(self, elements, expID, key)
